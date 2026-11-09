@@ -63,7 +63,7 @@ class ConnectionManager(
         }
 
         _connectionState.value = ConnectionState.CONNECTING
-        val isReachable = withTimeoutOrNull(2500) {
+        val isReachable = withTimeoutOrNull(45000) {
             try {
                 apiService.getVersion()
                 true
