@@ -423,6 +423,96 @@ class AndroidAudioPlayer(
 
     override fun getQueue(): List<Track> = currentPlaylist
 
+    override fun clearFutureTracks() {
+        val player = controller ?: return
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex >= 0 && currentIndex < currentPlaylist.size) {
+            currentPlaylist = currentPlaylist.take(currentIndex + 1)
+            if (currentIndex + 1 < player.mediaItemCount) {
+                player.removeMediaItems(currentIndex + 1, player.mediaItemCount)
+            }
+            updateState()
+        }
+    }
+
+    override fun shuffleQueue() {
+        val player = controller ?: return
+        val currentIndex = player.currentMediaItemIndex
+        if (currentIndex >= 0 && currentIndex < currentPlaylist.size) {
+            val playedAndCurrent = currentPlaylist.take(currentIndex + 1)
+            val futureTracks = currentPlaylist.drop(currentIndex + 1).shuffled()
+            currentPlaylist = playedAndCurrent + futureTracks
+
+            if (currentIndex + 1 < player.mediaItemCount) {
+                player.removeMediaItems(currentIndex + 1, player.mediaItemCount)
+            }
+            val mediaItems = futureTracks.mapNotNull { buildMediaItem(it) }
+            scope.launch {
+                player.addMediaItems(mediaItems)
+                updateState()
+            }
+        }
+    }
+
+    override fun addToQueue(tracks: List<Track>) {
+        val player = controller ?: return
+        currentPlaylist = currentPlaylist + tracks
+        val mediaItems = tracks.mapNotNull { buildMediaItem(it) }
+        scope.launch {
+            player.addMediaItems(mediaItems)
+            updateState()
+        }
+    }
+
+    override fun playNext(track: Track) {
+        val player = controller ?: return
+        val currentIndex = if (player.currentMediaItemIndex >= 0) player.currentMediaItemIndex else 0
+        currentPlaylist = currentPlaylist.toMutableList().apply {
+            add(currentIndex + 1, track)
+        }
+        val mediaItem = buildMediaItem(track)
+        if (mediaItem != null) {
+            scope.launch {
+                player.addMediaItem(currentIndex + 1, mediaItem)
+                updateState()
+            }
+        }
+    }
+
+    private fun buildMediaItem(t: Track): MediaItem? {
+        val file = t.files.firstOrNull()
+        val uri = if (file != null) {
+            localFileResolver.findLocalUri(file.fileName) ?: android.net.Uri.EMPTY
+        } else {
+            android.net.Uri.EMPTY
+        }
+
+        val artworkData = if (uri != android.net.Uri.EMPTY) {
+            localFileResolver.getEmbeddedPicture(uri)
+        } else {
+            null
+        }
+
+        val metadataBuilder = MediaMetadata.Builder()
+            .setTitle(t.trackName)
+            .setArtist(t.getArtist())
+            .setAlbumTitle(t.getAlbum())
+
+        if (artworkData != null) {
+            metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        } else if (file != null) {
+            metadataBuilder.setArtworkUri(android.net.Uri.parse(apiService.getTrackImageUrl(file.fileId)))
+        }
+
+        val metadata = metadataBuilder.build()
+
+        return MediaItem.Builder()
+            .setMediaId(t.trackId.toString())
+            .setUri(uri)
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
     // Player.Listener
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         updateState()

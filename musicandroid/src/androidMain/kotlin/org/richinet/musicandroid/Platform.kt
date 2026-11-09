@@ -406,3 +406,5 @@ actual fun QrScanner(onResult: (String) -> Unit, onDismiss: () -> Unit) {
         }
     }
 }
+
+actual fun getDownloadsScreen(): cafe.adriel.voyager.core.screen.Screen = DownloadsScreen

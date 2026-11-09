@@ -115,97 +115,119 @@ fun App() {
                                 )
                             }
                         )
+                        NavigationDrawerItem(
+                            label = { Text("Downloads Manager") },
+                            selected = false,
+                            onClick = {
+                                navigator.push(getDownloadsScreen())
+                                scope.launch { drawerState.close() }
+                            },
+                            icon = { Icon(Icons.Default.Download, null) }
+                        )
                     }
                 }
             ) {
                 Scaffold(
                     topBar = {
-                        if (navigator.size == 1) { // Only show drawer icon on root
-                            TopAppBar(
-                                title = { Text("Music-Spring") },
-                                navigationIcon = {
+                        TopAppBar(
+                            title = { Text("Music-Spring") },
+                            navigationIcon = {
+                                if (navigator.size == 1) {
                                     IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                         Icon(Icons.Default.Menu, contentDescription = "Menu")
                                     }
-                                },
-                                actions = {
-                                    Box {
-                                        IconButton(onClick = { showConnectionMenu = true }) {
-                                            when (connectionState) {
-                                                ConnectionState.CONNECTED -> {
-                                                    Icon(
-                                                        imageVector = Icons.Default.CloudDone,
-                                                        contentDescription = "Connected",
-                                                        modifier = Modifier.size(32.dp),
-                                                        tint = Color(0xFF4CAF50)
-                                                    )
-                                                }
-                                                ConnectionState.CONNECTING -> {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(28.dp),
-                                                        strokeWidth = 3.dp,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                                ConnectionState.LOCAL_MODE -> {
-                                                    Icon(
-                                                        imageVector = Icons.Default.CloudOff,
-                                                        contentDescription = "Local Mode",
-                                                        modifier = Modifier.size(32.dp),
-                                                        tint = Color(0xFFE53935)
-                                                    )
-                                                }
+                                } else {
+                                    IconButton(onClick = { navigator.pop() }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                    }
+                                }
+                            },
+                            actions = {
+                                IconButton(onClick = { navigator.popUntilRoot() }) {
+                                    Icon(Icons.Default.Home, contentDescription = "Home")
+                                }
+                                IconButton(onClick = { navigator.push(QueueScreen) }) {
+                                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Queue")
+                                }
+                                IconButton(onClick = { navigator.push(SearchScreen) }) {
+                                    Icon(Icons.Default.Search, contentDescription = "Search")
+                                }
+                                Box {
+                                    IconButton(onClick = { showConnectionMenu = true }) {
+                                        when (connectionState) {
+                                            ConnectionState.CONNECTED -> {
+                                                Icon(
+                                                    imageVector = Icons.Default.CloudDone,
+                                                    contentDescription = "Connected",
+                                                    modifier = Modifier.size(32.dp),
+                                                    tint = Color(0xFF4CAF50)
+                                                )
                                             }
-                                        }
-
-                                        DropdownMenu(
-                                            expanded = showConnectionMenu,
-                                            onDismissRequest = { showConnectionMenu = false }
-                                        ) {
-                                            if (connectionState == ConnectionState.CONNECTED) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Disconnect now") },
-                                                    leadingIcon = { Icon(Icons.Default.CloudOff, contentDescription = null) },
-                                                    onClick = {
-                                                        showConnectionMenu = false
-                                                        scope.launch {
-                                                            connectionManager.disconnectNow()
-                                                        }
-                                                    }
+                                            ConnectionState.CONNECTING -> {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(28.dp),
+                                                    strokeWidth = 3.dp,
+                                                    color = MaterialTheme.colorScheme.primary
                                                 )
-                                            } else {
-                                                DropdownMenuItem(
-                                                    text = { Text("Connect now") },
-                                                    leadingIcon = { Icon(Icons.Default.CloudDone, contentDescription = null) },
-                                                    onClick = {
-                                                        showConnectionMenu = false
-                                                        scope.launch {
-                                                            connectionManager.connectNow()
-                                                        }
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Open VPN Panel") },
-                                                    leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null) },
-                                                    onClick = {
-                                                        showConnectionMenu = false
-                                                        platformActions.openVpnSettings()
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Open Connection Settings") },
-                                                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                                    onClick = {
-                                                        showConnectionMenu = false
-                                                        navigator.push(SettingsScreen)
-                                                    }
+                                            }
+                                            ConnectionState.LOCAL_MODE -> {
+                                                Icon(
+                                                    imageVector = Icons.Default.CloudOff,
+                                                    contentDescription = "Local Mode",
+                                                    modifier = Modifier.size(32.dp),
+                                                    tint = Color(0xFFE53935)
                                                 )
                                             }
                                         }
                                     }
+
+                                    DropdownMenu(
+                                        expanded = showConnectionMenu,
+                                        onDismissRequest = { showConnectionMenu = false }
+                                    ) {
+                                        if (connectionState == ConnectionState.CONNECTED) {
+                                            DropdownMenuItem(
+                                                text = { Text("Disconnect now") },
+                                                leadingIcon = { Icon(Icons.Default.CloudOff, contentDescription = null) },
+                                                onClick = {
+                                                    showConnectionMenu = false
+                                                    scope.launch {
+                                                        connectionManager.disconnectNow()
+                                                    }
+                                                }
+                                            )
+                                        } else {
+                                            DropdownMenuItem(
+                                                text = { Text("Connect now") },
+                                                leadingIcon = { Icon(Icons.Default.CloudDone, contentDescription = null) },
+                                                onClick = {
+                                                    showConnectionMenu = false
+                                                    scope.launch {
+                                                        connectionManager.connectNow()
+                                                    }
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Open VPN Panel") },
+                                                leadingIcon = { Icon(Icons.Default.VpnKey, contentDescription = null) },
+                                                onClick = {
+                                                    showConnectionMenu = false
+                                                    platformActions.openVpnSettings()
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Open Connection Settings") },
+                                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                                                onClick = {
+                                                    showConnectionMenu = false
+                                                    navigator.push(SettingsScreen)
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
-                            )
-                        }
+                            }
+                        )
                     },
                     bottomBar = {
                         NowPlayingBarWrapper(navigator, forceShowPlayer)

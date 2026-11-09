@@ -1,0 +1,6 @@
+- `[x]` 1. Add quick navigation buttons (Home, Queue, Search) and Downloads Manager to `TopAppBar` and Navigation Drawer in `App.kt`
+- `[x]` 2. Add `clearFutureTracks()`, `addToQueue()`, and `playNext()` to `AudioPlayer` interface and implement them in `AndroidAudioPlayer.kt`
+- `[x]` 3. Add "Clear Future Tracks" and Downloads Manager buttons in `QueueScreen.kt`
+- `[x]` 4. Create `DownloadsScreen.kt` for viewing and canceling active/pending downloads
+- `[x]` 5. Add playlist-level (Replace/Append) and track-level (Play Now/Next/Queue) actions in `TrackListScreen.kt`
+- `[x]` 6. Build and verify changes with Gradle (success=true)

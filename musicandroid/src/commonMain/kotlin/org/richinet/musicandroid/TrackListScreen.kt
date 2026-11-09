@@ -132,10 +132,30 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                 }
                             }
 
-                            IconButton(onClick = {
-                                audioPlayer.playPlaylist(shuffledTracks, tagName)
-                            }) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Play All (Shuffled)")
+                            var showPlaylistMenu by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(onClick = { showPlaylistMenu = true }) {
+                                    Icon(Icons.Default.PlaylistPlay, contentDescription = "Playlist Options")
+                                }
+                                DropdownMenu(
+                                    expanded = showPlaylistMenu,
+                                    onDismissRequest = { showPlaylistMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Replace Queue (Play Now)") },
+                                        onClick = {
+                                            showPlaylistMenu = false
+                                            audioPlayer.playPlaylist(shuffledTracks, tagName)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Add Playlist to Queue") },
+                                        onClick = {
+                                            showPlaylistMenu = false
+                                            audioPlayer.addToQueue(shuffledTracks)
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -194,15 +214,45 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                                             }
                                                         )
                                                     }
-                                                    IconButton(onClick = {
-                                                        val playlist = shuffledTracks.drop(index)
-                                                        audioPlayer.playPlaylist(playlist, tagName)
-                                                    }) {
-                                                        Icon(
-                                                            Icons.Default.PlayArrow,
-                                                            contentDescription = "Play",
-                                                            tint = if (isCurrent) MaterialTheme.colorScheme.primary else LocalContentColor.current
-                                                        )
+                                                    var showTrackMenu by remember { mutableStateOf(false) }
+                                                    Box {
+                                                        IconButton(onClick = { showTrackMenu = true }) {
+                                                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                                                        }
+                                                        DropdownMenu(
+                                                            expanded = showTrackMenu,
+                                                            onDismissRequest = { showTrackMenu = false }
+                                                        ) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("Play Now") },
+                                                                onClick = {
+                                                                    showTrackMenu = false
+                                                                    audioPlayer.playTrack(track)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text("Play Next") },
+                                                                onClick = {
+                                                                    showTrackMenu = false
+                                                                    audioPlayer.playNext(track)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text("Add to Queue") },
+                                                                onClick = {
+                                                                    showTrackMenu = false
+                                                                    audioPlayer.addToQueue(listOf(track))
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text("Cache Track") },
+                                                                enabled = !isLocalMode || isCached,
+                                                                onClick = {
+                                                                    showTrackMenu = false
+                                                                    if (!isLocalMode) audioPlayer.cacheTrack(track)
+                                                                }
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }

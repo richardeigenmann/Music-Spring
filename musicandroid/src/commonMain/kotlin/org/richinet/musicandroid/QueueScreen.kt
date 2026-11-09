@@ -10,6 +10,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -81,6 +83,18 @@ data object QueueScreen : Screen {
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward History")
                         }
+
+                        IconButton(onClick = { audioPlayer.shuffleQueue() }) {
+                            Icon(Icons.Default.Shuffle, contentDescription = "Shuffle Queue")
+                        }
+
+                        IconButton(onClick = { audioPlayer.clearFutureTracks() }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Clear Future Tracks")
+                        }
+
+                        IconButton(onClick = { navigator.push(getDownloadsScreen()) }) {
+                            Icon(Icons.Default.Download, contentDescription = "Downloads Manager")
+                        }
                     }
                 )
             }
@@ -115,7 +129,7 @@ data object QueueScreen : Screen {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val isCached = audioPlayer.isCached(track)
                                 val isCurrent = track.trackId == playbackState.track?.trackId
-                                
+
                                 DownloadProgressButton(
                                     isCached = isCached,
                                     progress = if (isCurrent) playbackState.currentDownloadProgress else 0f,

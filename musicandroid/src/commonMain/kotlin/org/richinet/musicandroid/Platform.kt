@@ -29,7 +29,7 @@ interface PictureChecker {
     suspend fun getLocalFiles(): List<String>
     suspend fun deleteLocalFile(fileName: String): Boolean
     suspend fun checkLocalFiles(
-        fileNames: List<String>, 
+        fileNames: List<String>,
         startIndex: Int = 0,
         onProgress: (Int, Int, String) -> Unit
     ): List<String>
@@ -42,3 +42,5 @@ expect fun QrScanner(onResult: (String) -> Unit, onDismiss: () -> Unit)
 
 @Composable
 expect fun RequestPermissions(onGranted: () -> Unit, onDenied: () -> Unit)
+
+expect fun getDownloadsScreen(): cafe.adriel.voyager.core.screen.Screen

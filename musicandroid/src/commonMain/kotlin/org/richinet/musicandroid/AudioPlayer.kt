@@ -37,6 +37,10 @@ interface AudioPlayer {
     fun goBackHistory()
     fun goForwardHistory()
     fun getQueue(): List<Track>
+    fun clearFutureTracks()
+    fun addToQueue(tracks: List<Track>)
+    fun playNext(track: Track)
+    fun shuffleQueue()
 
     // Cache methods
     fun isCached(track: Track): Boolean
