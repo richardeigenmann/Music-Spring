@@ -71,7 +71,10 @@ data object SearchScreen : Screen {
                             when (val state = searchResults) {
                                 is UiState.Success -> {
                                     LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                        items(state.data) { track ->
+                                        items(
+                                            items = state.data,
+                                            key = { it.trackId }
+                                        ) { track ->
                                             ListItem(
                                                 headlineContent = { Text(track.trackName) },
                                                 supportingContent = { Text(track.getArtist()) },

@@ -36,33 +36,51 @@ class DownloadWorker(
         while (true) {
             val task = queueManager.next() ?: break
 
-            queueManager.markActive(true)
+            queueManager.markActive(task, true)
             try {
                 val url = inputData.getString("baseUrl") ?: ""
                 val fullUrl = "$url/api/trackFile/${task.fileId}"
                 android.util.Log.d("DownloadWorker", "Starting download: $fullUrl")
-                downloadFile(fullUrl, task.fileName, task.trackId)
+                downloadFile(fullUrl, task)
 
                 // Set progress with the trackId so AndroidAudioPlayer can update cachedTrackIds
-                setProgress(workDataOf("progress" to 100, "trackId" to task.trackId))
+                setProgress(
+                    workDataOf(
+                        "progress" to 100,
+                        "trackId" to task.trackId,
+                        "trackTitle" to task.trackTitle,
+                        "artist" to task.artist,
+                        "fileName" to task.fileName
+                    )
+                )
             } catch (e: Exception) {
                 // Handle retry or failure
                 android.util.Log.e("DownloadWorker", "Failed to download ${task.fileName}", e)
             } finally {
-                queueManager.markActive(false)
+                queueManager.markActive(task, false)
             }
         }
         return Result.success()
     }
 
-    private suspend fun downloadFile(url: String, fileName: String, trackId: Long) {
+    private suspend fun downloadFile(url: String, task: DownloadTask) {
+        val fileName = task.fileName
+        val trackId = task.trackId
         var lastProgress = -1
         val response = client.get(url) {
             onDownload { bytesSentTotal, contentLength ->
                 val progress = if (contentLength != null && contentLength > 0) (bytesSentTotal * 100 / contentLength).toInt() else 0
                 if (progress != lastProgress) {
                     lastProgress = progress
-                    setProgress(workDataOf("progress" to progress, "trackId" to trackId))
+                    setProgress(
+                        workDataOf(
+                            "progress" to progress,
+                            "trackId" to trackId,
+                            "trackTitle" to task.trackTitle,
+                            "artist" to task.artist,
+                            "fileName" to fileName
+                        )
+                    )
                 }
             }
         }

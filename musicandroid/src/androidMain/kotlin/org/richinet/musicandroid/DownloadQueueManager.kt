@@ -7,7 +7,9 @@ import java.util.concurrent.ConcurrentLinkedQueue
 data class DownloadTask(
     val trackId: Long,
     val fileId: Long,
-    val fileName: String
+    val fileName: String,
+    val trackTitle: String = "",
+    val artist: String = ""
 )
 
 class DownloadQueueManager {
@@ -18,27 +20,58 @@ class DownloadQueueManager {
     private val _activeCount = MutableStateFlow(0)
     val activeCount = _activeCount.asStateFlow()
 
+    private val activeTasksMap = java.util.concurrent.ConcurrentHashMap<Long, DownloadTask>()
+    private val _activeTasks = MutableStateFlow<Map<Long, DownloadTask>>(emptyMap())
+    val activeTasks = _activeTasks.asStateFlow()
+
+    private val _queuedTasks = MutableStateFlow<List<DownloadTask>>(emptyList())
+    val queuedTasks = _queuedTasks.asStateFlow()
+
     fun enqueue(tracks: List<Track>) {
         val tasks = tracks.mapNotNull { track ->
             val file = track.files.firstOrNull() ?: return@mapNotNull null
-            DownloadTask(track.trackId, file.fileId, file.fileName)
+            DownloadTask(
+                trackId = track.trackId,
+                fileId = file.fileId,
+                fileName = file.fileName,
+                trackTitle = track.trackName,
+                artist = track.getArtist()
+            )
         }
         queue.addAll(tasks)
-        updateIds()
+        updateQueueState()
+    }
+
+    fun getQueuedTasks(): List<DownloadTask> {
+        return queue.toList()
     }
 
     fun next(): DownloadTask? {
         val task = queue.poll()
-        updateIds()
+        updateQueueState()
         return task
     }
 
-    fun markActive(active: Boolean) {
-        if (active) _activeCount.value++ else _activeCount.value--
+    fun markActive(task: DownloadTask, active: Boolean) {
+        if (active) {
+            _activeCount.value++
+            activeTasksMap[task.trackId] = task
+        } else {
+            _activeCount.value--
+            activeTasksMap.remove(task.trackId)
+        }
+        _activeTasks.value = activeTasksMap.toMap()
     }
 
-    private fun updateIds() {
-        _enqueuedIds.value = queue.map { it.trackId }.toSet()
+    fun clearAll() {
+        queue.clear()
+        updateQueueState()
+    }
+
+    private fun updateQueueState() {
+        val list = queue.toList()
+        _queuedTasks.value = list
+        _enqueuedIds.value = list.map { it.trackId }.toSet()
     }
 
     fun isEmpty() = queue.isEmpty()

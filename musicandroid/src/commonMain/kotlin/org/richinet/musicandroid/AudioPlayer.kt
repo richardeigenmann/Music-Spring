@@ -25,6 +25,7 @@ data class PlaybackState(
 
 interface AudioPlayer {
     val playbackState: StateFlow<PlaybackState>
+    val queue: StateFlow<List<Track>>
     fun playTrack(track: Track)
     fun playPlaylist(tracks: List<Track>, name: String)
     fun togglePlayPause()
@@ -45,5 +46,6 @@ interface AudioPlayer {
     // Cache methods
     fun isCached(track: Track): Boolean
     fun cacheTrack(track: Track)
-    fun cacheQueue()
+    fun cacheTracks(tracks: List<Track>): Int
+    fun cacheQueue(): Int
 }

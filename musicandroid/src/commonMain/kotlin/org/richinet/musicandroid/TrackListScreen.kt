@@ -2,10 +2,13 @@ package org.richinet.musicandroid
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -14,6 +17,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -26,7 +30,7 @@ import coil.compose.AsyncImage
 import org.koin.compose.koinInject
 
 data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
     @Composable
     override fun Content() {
         val viewModel = koinScreenModel<TrackViewModel>()
@@ -89,7 +93,22 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                 label = "rotation"
                             )
 
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(end = 8.dp)) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .combinedClickable(
+                                        enabled = !isLocalMode,
+                                        onClick = {
+                                            audioPlayer.cacheTracks(shuffledTracks)
+                                        },
+                                        onDoubleClick = {
+                                            navigator.push(getDownloadsScreen())
+                                        }
+                                    )
+                            ) {
                                 if (isDownloading) {
                                     Canvas(modifier = Modifier.size(32.dp)) {
                                         drawArc(
@@ -109,27 +128,18 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     )
                                 }
-                                IconButton(
-                                    enabled = !isLocalMode,
-                                    onClick = {
-                                        shuffledTracks
-                                            .filter { it.trackId !in playbackState.cachedTrackIds }
-                                            .forEach { audioPlayer.cacheTrack(it) }
+                                Icon(
+                                    Icons.Default.DownloadForOffline,
+                                    contentDescription = if (isLocalMode) "Caching disabled in Local Mode" else "Cache All (Tap) / Downloads Manager (Double Tap)",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (isLocalMode) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    } else if (isDownloading) {
+                                        Color(0xFF4CAF50)
+                                    } else {
+                                        LocalContentColor.current
                                     }
-                                ) {
-                                    Icon(
-                                        Icons.Default.DownloadForOffline,
-                                        contentDescription = if (isLocalMode) "Caching disabled in Local Mode" else "Cache All",
-                                        modifier = Modifier.size(20.dp),
-                                        tint = if (isLocalMode) {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                        } else if (isDownloading) {
-                                            Color(0xFF4CAF50)
-                                        } else {
-                                            LocalContentColor.current
-                                        }
-                                    )
-                                }
+                                )
                             }
 
                             var showPlaylistMenu by remember { mutableStateOf(false) }
@@ -172,7 +182,10 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                         when (val state = tracksState) {
                             is UiState.Success -> {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                                    itemsIndexed(shuffledTracks) { index, track ->
+                                    itemsIndexed(
+                                        items = shuffledTracks,
+                                        key = { index, track -> "${track.trackId}_$index" }
+                                    ) { index, track ->
                                         val isCurrent = track.trackId == playbackState.track?.trackId
                                         ListItem(
                                             headlineContent = {

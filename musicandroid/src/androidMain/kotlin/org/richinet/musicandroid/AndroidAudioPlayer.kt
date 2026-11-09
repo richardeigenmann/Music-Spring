@@ -35,6 +35,9 @@ class AndroidAudioPlayer(
     private val _playbackState = MutableStateFlow(PlaybackState())
     override val playbackState: StateFlow<PlaybackState> = _playbackState.asStateFlow()
 
+    private val _queue = MutableStateFlow<List<Track>>(emptyList())
+    override val queue: StateFlow<List<Track>> = _queue.asStateFlow()
+
     private val history = mutableListOf<List<Track>>()
     private var historyIndex = -1
     private var currentPlaylist = listOf<Track>()
@@ -149,6 +152,7 @@ class AndroidAudioPlayer(
             historyIndex = historyIndex,
             historySize = history.size
         )
+        _queue.value = currentPlaylist
 
         // Update cache progress asynchronously to avoid blocking Main thread
         // Cancel previous job if it exists to avoid piled up background work
@@ -370,10 +374,25 @@ class AndroidAudioPlayer(
         }
     }
 
-    override fun cacheQueue() {
-        if (_playbackState.value.isOnline) {
-            currentPlaylist.forEach { cacheTrack(it) }
+    override fun cacheTracks(tracks: List<Track>): Int {
+        if (!_playbackState.value.isOnline) {
+            Toast.makeText(context, "Cannot download while offline", Toast.LENGTH_SHORT).show()
+            return 0
         }
+        val uncompressedTracks = tracks.filter { !isCached(it) }
+        if (uncompressedTracks.isEmpty()) {
+            Toast.makeText(context, "All tracks already downloaded", Toast.LENGTH_SHORT).show()
+            return 0
+        }
+
+        queueManager.enqueue(uncompressedTracks)
+        startWork()
+        Toast.makeText(context, "Adding ${uncompressedTracks.size} tracks to download manager", Toast.LENGTH_SHORT).show()
+        return uncompressedTracks.size
+    }
+
+    override fun cacheQueue(): Int {
+        return cacheTracks(currentPlaylist)
     }
 
     override fun togglePlayPause() {
@@ -447,6 +466,7 @@ class AndroidAudioPlayer(
                 player.removeMediaItems(currentIndex + 1, player.mediaItemCount)
             }
             val mediaItems = futureTracks.mapNotNull { buildMediaItem(it) }
+            updateState()
             scope.launch {
                 player.addMediaItems(mediaItems)
                 updateState()

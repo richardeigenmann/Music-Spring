@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import android.media.MediaMetadataRetriever
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,10 @@ class LocalFileResolver(private val context: Context) {
 
     private val uriCache = ConcurrentHashMap<String, Uri>()
     private var lastScanTime = 0L
+
+    // Cache up to 100 extracted artwork byte arrays (or empty byteArray as negative cache marker)
+    private val artworkCache = LruCache<Uri, ByteArray>(100)
+    private val emptyArtworkMarker = ByteArray(0)
 
     fun findLocalUri(fileName: String): Uri? {
         // Basic refresh logic
@@ -83,26 +88,48 @@ class LocalFileResolver(private val context: Context) {
 
     fun clearCache() {
         uriCache.clear()
+        artworkCache.evictAll()
         _foundFileNames.value = emptySet()
         lastScanTime = 0
     }
 
     fun getEmbeddedPicture(uri: Uri): ByteArray? {
+        synchronized(artworkCache) {
+            val cached = artworkCache.get(uri)
+            if (cached != null) {
+                return if (cached === emptyArtworkMarker) null else cached
+            }
+        }
+
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            val picture = retriever.embeddedPicture ?: return null
+            val picture = retriever.embeddedPicture
+            if (picture == null) {
+                synchronized(artworkCache) {
+                    artworkCache.put(uri, emptyArtworkMarker)
+                }
+                return null
+            }
 
             android.util.Log.d("LocalFileResolver", "Extracted artwork from $uri: ${picture.size} bytes")
 
             // Downscale if over 500KB to avoid TransactionTooLargeException
-            if (picture.size > 500 * 1024) {
+            val finalPicture = if (picture.size > 500 * 1024) {
                 downscaleImage(picture)
             } else {
                 picture
             }
+
+            synchronized(artworkCache) {
+                artworkCache.put(uri, finalPicture)
+            }
+            finalPicture
         } catch (e: Exception) {
             android.util.Log.e("LocalFileResolver", "Failed to extract artwork from $uri: ${e.message}")
+            synchronized(artworkCache) {
+                artworkCache.put(uri, emptyArtworkMarker)
+            }
             null
         } finally {
             retriever.release()
