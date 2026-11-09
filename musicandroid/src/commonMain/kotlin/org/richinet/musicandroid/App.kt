@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.Navigator
@@ -135,13 +136,14 @@ fun App() {
                                                     Icon(
                                                         imageVector = Icons.Default.CloudDone,
                                                         contentDescription = "Connected",
-                                                        tint = MaterialTheme.colorScheme.primary
+                                                        modifier = Modifier.size(32.dp),
+                                                        tint = Color(0xFF4CAF50)
                                                     )
                                                 }
                                                 ConnectionState.CONNECTING -> {
                                                     CircularProgressIndicator(
-                                                        modifier = Modifier.size(20.dp),
-                                                        strokeWidth = 2.dp,
+                                                        modifier = Modifier.size(28.dp),
+                                                        strokeWidth = 3.dp,
                                                         color = MaterialTheme.colorScheme.primary
                                                     )
                                                 }
@@ -149,7 +151,8 @@ fun App() {
                                                     Icon(
                                                         imageVector = Icons.Default.CloudOff,
                                                         contentDescription = "Local Mode",
-                                                        tint = MaterialTheme.colorScheme.error
+                                                        modifier = Modifier.size(32.dp),
+                                                        tint = Color(0xFFE53935)
                                                     )
                                                 }
                                             }
@@ -230,7 +233,7 @@ fun NowPlayingBarWrapper(navigator: Navigator, forceShow: Boolean) {
 @Composable
 fun NowPlayingBar(state: PlaybackState, player: AudioPlayer, navigator: Navigator) {
     val imageResolver = koinInject<ImageResolver>()
-    
+
     Surface(
         tonalElevation = 8.dp,
         modifier = Modifier
