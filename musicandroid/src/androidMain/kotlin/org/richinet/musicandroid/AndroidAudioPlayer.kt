@@ -185,7 +185,32 @@ class AndroidAudioPlayer(
     }
 
     override fun playTrack(track: Track) {
+        playNow(track)
+    }
+
+    override fun playTrackClearQueue(track: Track) {
         playPlaylist(listOf(track), "Single Track")
+    }
+
+    override fun playNow(track: Track) {
+        val player = controller ?: return
+        if (currentPlaylist.isEmpty()) {
+            playPlaylist(listOf(track), "Single Track")
+            return
+        }
+
+        val currentIndex = if (player.currentMediaItemIndex >= 0) player.currentMediaItemIndex else 0
+
+        // Build new queue:
+        // Everything up to and including currentIndex stays (or before currentIndex if player is playing),
+        // but user expects: "stop the current track and insert the selected track at the head of the playing queue"
+        // Also remove duplicate instances of the selected track further down the queue
+        val playedTracks = currentPlaylist.take(currentIndex)
+        val remainingTracks = currentPlaylist.drop(currentIndex).filter { it.trackId != track.trackId }
+        currentPlaylist = playedTracks + listOf(track) + remainingTracks
+
+        player.stop()
+        skipToPlayable(currentIndex, 1)
     }
 
     override fun playPlaylist(tracks: List<Track>, name: String) {
@@ -279,6 +304,10 @@ class AndroidAudioPlayer(
         val track = _playbackState.value.track ?: return
         val isOnline = _playbackState.value.isOnline
 
+        // Build media items on Default dispatcher but WITHOUT blocking artwork extraction.
+        // Artwork is always set as a URI (resolved lazily by the system/notification) so playback
+        // starts immediately.  After playback begins we kick off a background job to load the
+        // embedded picture from the file and update only the current item's metadata.
         scope.launch(Dispatchers.Default) {
             // When offline, only provide cached tracks to the player to avoid codec/retry loops
             val playableTracks = if (!isOnline) {
@@ -295,20 +324,14 @@ class AndroidAudioPlayer(
                     android.net.Uri.EMPTY
                 }
 
-                val artworkData = if (uri != android.net.Uri.EMPTY) {
-                    localFileResolver.getEmbeddedPicture(uri)
-                } else {
-                    null
-                }
-
+                // Never block playback on embedded-picture extraction — always use the artwork URL.
+                // The lazy artwork update below will swap in the embedded picture once loaded.
                 val metadataBuilder = MediaMetadata.Builder()
                     .setTitle(t.trackName)
                     .setArtist(t.getArtist())
                     .setAlbumTitle(t.getAlbum())
 
-                if (artworkData != null) {
-                    metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-                } else if (file != null) {
+                if (file != null) {
                     metadataBuilder.setArtworkUri(android.net.Uri.parse(apiService.getTrackImageUrl(file.fileId)))
                 }
 
@@ -329,6 +352,30 @@ class AndroidAudioPlayer(
                 player.prepare()
                 player.play()
                 updateState()
+
+                // Lazily load embedded artwork for the current track only, then update its metadata
+                val file = track.files.firstOrNull()
+                val uri = if (file != null) localFileResolver.findLocalUri(file.fileName) else null
+                if (uri != null && uri != android.net.Uri.EMPTY) {
+                    scope.launch(Dispatchers.IO) {
+                        val artworkData = localFileResolver.getEmbeddedPicture(uri)
+                        if (artworkData != null) {
+                            launch(Dispatchers.Main) {
+                                val idx = player.currentMediaItemIndex
+                                if (idx >= 0 && player.getMediaItemAt(idx).mediaId == track.trackId.toString()) {
+                                    val updatedMetadata = player.mediaMetadata
+                                        .buildUpon()
+                                        .setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                                        .build()
+                                    player.replaceMediaItem(idx, player.getMediaItemAt(idx)
+                                        .buildUpon()
+                                        .setMediaMetadata(updatedMetadata)
+                                        .build())
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -507,20 +554,13 @@ class AndroidAudioPlayer(
             android.net.Uri.EMPTY
         }
 
-        val artworkData = if (uri != android.net.Uri.EMPTY) {
-            localFileResolver.getEmbeddedPicture(uri)
-        } else {
-            null
-        }
-
+        // Never block on artwork extraction — use the artwork URL so the item is built instantly.
         val metadataBuilder = MediaMetadata.Builder()
             .setTitle(t.trackName)
             .setArtist(t.getArtist())
             .setAlbumTitle(t.getAlbum())
 
-        if (artworkData != null) {
-            metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-        } else if (file != null) {
+        if (file != null) {
             metadataBuilder.setArtworkUri(android.net.Uri.parse(apiService.getTrackImageUrl(file.fileId)))
         }
 

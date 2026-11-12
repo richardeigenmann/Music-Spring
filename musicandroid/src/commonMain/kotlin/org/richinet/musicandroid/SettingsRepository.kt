@@ -13,7 +13,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     private val MANUAL_LOCAL_MODE = booleanPreferencesKey("manual_local_mode")
 
     val baseUrl: Flow<String> = dataStore.data.map { preferences ->
-        preferences[BACKEND_URL] ?: "http://octan:8011"
+        preferences[BACKEND_URL] ?: "http://192.168.1.103:8011"
     }
 
     val isManualLocalMode: Flow<Boolean> = dataStore.data.map { preferences ->

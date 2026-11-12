@@ -65,9 +65,12 @@ class ConnectionManager(
         _connectionState.value = ConnectionState.CONNECTING
         val isReachable = withTimeoutOrNull(45000) {
             try {
-                apiService.getVersion()
+                val versionInfo = apiService.getVersion()
+                println("ConnectionManager: successfully reached backend version: ${versionInfo.version}")
                 true
             } catch (e: Exception) {
+                println("ConnectionManager: verifyReachability failed: ${e::class.simpleName} - ${e.message}")
+                e.printStackTrace()
                 false
             }
         } ?: false

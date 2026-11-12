@@ -32,9 +32,11 @@ data object QueueScreen : Screen {
     @Composable
     override fun Content() {
         val audioPlayer = koinInject<AudioPlayer>()
+        val connectionManager = koinInject<ConnectionManager>()
         val imageResolver = koinInject<ImageResolver>()
         val playbackState by audioPlayer.playbackState.collectAsState()
         val queue by audioPlayer.queue.collectAsState()
+        val isLocalMode = connectionManager.isLocalMode
         val navigator = LocalNavigator.currentOrThrow
 
         Scaffold(
@@ -55,30 +57,42 @@ data object QueueScreen : Screen {
                     },
                     actions = {
                         val progress = playbackState.cacheProgress
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .combinedClickable(
-                                    onClick = { audioPlayer.cacheQueue() },
-                                    onDoubleClick = { navigator.push(getDownloadsScreen()) }
+                        val isDownloading = playbackState.isDownloading
+                        val allCached = queue.isNotEmpty() && progress >= 1.0f
+
+                        if (!allCached || isDownloading) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .combinedClickable(
+                                        enabled = !isLocalMode,
+                                        onClick = {
+                                            if (!isLocalMode) audioPlayer.cacheQueue()
+                                        },
+                                        onDoubleClick = { navigator.push(getDownloadsScreen()) }
+                                    )
+                            ) {
+                                CircularProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier.size(32.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                 )
-                        ) {
-                            CircularProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            )
-                            Icon(
-                                Icons.Default.Download,
-                                contentDescription = "Cache All (Tap) / Downloads Manager (Double Tap)",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                                Icon(
+                                    Icons.Default.Download,
+                                    contentDescription = if (isLocalMode) "Caching disabled in Local Mode" else "Cache All (Tap) / Downloads Manager (Double Tap)",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = if (isLocalMode) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+                                )
+                            }
                         }
 
                         IconButton(onClick = { audioPlayer.shuffleQueue() }) {

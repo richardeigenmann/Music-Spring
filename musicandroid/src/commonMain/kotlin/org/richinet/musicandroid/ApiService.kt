@@ -3,6 +3,7 @@ package org.richinet.musicandroid
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.*
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
@@ -16,8 +17,11 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
 
-class ApiService(private val settingsRepository: SettingsRepository) {
-    private val client = HttpClient {
+class ApiService(
+    private val settingsRepository: SettingsRepository,
+    httpClient: HttpClient? = null
+) {
+    private val client = (httpClient ?: HttpClient()).config {
         install(ContentNegotiation) {
             json(Json {
                 ignoreUnknownKeys = true
@@ -25,9 +29,14 @@ class ApiService(private val settingsRepository: SettingsRepository) {
                 isLenient = true
             })
         }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 15000
+            connectTimeoutMillis = 10000
+            socketTimeoutMillis = 15000
+        }
     }
 
-    private val _baseUrl = MutableStateFlow("http://octan:8011")
+    private val _baseUrl = MutableStateFlow("http://192.168.1.103:8011")
     val baseUrlFlow: StateFlow<String> = _baseUrl.asStateFlow()
     val baseUrl: String get() = _baseUrl.value
 

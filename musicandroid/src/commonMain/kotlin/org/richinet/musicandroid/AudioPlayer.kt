@@ -27,6 +27,8 @@ interface AudioPlayer {
     val playbackState: StateFlow<PlaybackState>
     val queue: StateFlow<List<Track>>
     fun playTrack(track: Track)
+    fun playNow(track: Track)
+    fun playTrackClearQueue(track: Track)
     fun playPlaylist(tracks: List<Track>, name: String)
     fun togglePlayPause()
     fun seekTo(position: Long)

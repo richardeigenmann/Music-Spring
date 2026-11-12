@@ -46,18 +46,18 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
         val navigator = LocalNavigator.currentOrThrow
         val playbackState by audioPlayer.playbackState.collectAsState()
 
-        var shuffledTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
+        var tracks by remember { mutableStateOf<List<Track>>(emptyList()) }
 
         val cachedFileNames = playbackState.cachedFileNames
         val cacheNonce = playbackState.cacheNonce
 
-        val cachedCount = remember(shuffledTracks, cachedFileNames, cacheNonce) {
-            shuffledTracks.count { track ->
+        val cachedCount = remember(tracks, cachedFileNames, cacheNonce) {
+            tracks.count { track ->
                 track.files.any { it.fileName in cachedFileNames }
             }
         }
-        val progress = remember(shuffledTracks, cachedCount) {
-            if (shuffledTracks.isNotEmpty()) cachedCount.toFloat() / shuffledTracks.size else 0f
+        val progress = remember(tracks, cachedCount) {
+            if (tracks.isNotEmpty()) cachedCount.toFloat() / tracks.size else 0f
         }
 
         LaunchedEffect(tagId, currentBaseUrl) {
@@ -66,7 +66,7 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
 
         LaunchedEffect(tracksState) {
             if (tracksState is UiState.Success) {
-                shuffledTracks = (tracksState as UiState.Success<List<Track>>).data.shuffled()
+                tracks = (tracksState as UiState.Success<List<Track>>).data
             }
         }
 
@@ -80,8 +80,9 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                         }
                     },
                     actions = {
-                        if (shuffledTracks.isNotEmpty()) {
+                        if (tracks.isNotEmpty()) {
                             val isDownloading = playbackState.isDownloading
+                            val allCached = cachedCount == tracks.size
                             val infiniteTransition = rememberInfiniteTransition(label = "downloading")
                             val rotation by infiniteTransition.animateFloat(
                                 initialValue = 0f,
@@ -93,53 +94,55 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                 label = "rotation"
                             )
 
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .combinedClickable(
-                                        enabled = !isLocalMode,
-                                        onClick = {
-                                            audioPlayer.cacheTracks(shuffledTracks)
-                                        },
-                                        onDoubleClick = {
-                                            navigator.push(getDownloadsScreen())
+                            if (!allCached || isDownloading) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .combinedClickable(
+                                            enabled = !isLocalMode,
+                                            onClick = {
+                                                audioPlayer.cacheTracks(tracks)
+                                            },
+                                            onDoubleClick = {
+                                                navigator.push(getDownloadsScreen())
+                                            }
+                                        )
+                                ) {
+                                    if (isDownloading) {
+                                        Canvas(modifier = Modifier.size(32.dp)) {
+                                            drawArc(
+                                                color = Color(0xFF4CAF50),
+                                                startAngle = rotation,
+                                                sweepAngle = 90f,
+                                                useCenter = false,
+                                                style = Stroke(width = 2.dp.toPx())
+                                            )
                                         }
-                                    )
-                            ) {
-                                if (isDownloading) {
-                                    Canvas(modifier = Modifier.size(32.dp)) {
-                                        drawArc(
-                                            color = Color(0xFF4CAF50),
-                                            startAngle = rotation,
-                                            sweepAngle = 90f,
-                                            useCenter = false,
-                                            style = Stroke(width = 2.dp.toPx())
+                                    } else {
+                                        CircularProgressIndicator(
+                                            progress = { progress },
+                                            modifier = Modifier.size(32.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
                                         )
                                     }
-                                } else {
-                                    CircularProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier.size(32.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    Icon(
+                                        Icons.Default.DownloadForOffline,
+                                        contentDescription = if (isLocalMode) "Caching disabled in Local Mode" else "Cache All (Tap) / Downloads Manager (Double Tap)",
+                                        modifier = Modifier.size(20.dp),
+                                        tint = if (isLocalMode) {
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                        } else if (isDownloading) {
+                                            Color(0xFF4CAF50)
+                                        } else {
+                                            LocalContentColor.current
+                                        }
                                     )
                                 }
-                                Icon(
-                                    Icons.Default.DownloadForOffline,
-                                    contentDescription = if (isLocalMode) "Caching disabled in Local Mode" else "Cache All (Tap) / Downloads Manager (Double Tap)",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = if (isLocalMode) {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    } else if (isDownloading) {
-                                        Color(0xFF4CAF50)
-                                    } else {
-                                        LocalContentColor.current
-                                    }
-                                )
                             }
 
                             var showPlaylistMenu by remember { mutableStateOf(false) }
@@ -152,17 +155,31 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                     onDismissRequest = { showPlaylistMenu = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text("Replace Queue (Play Now)") },
+                                        text = { Text("Shuffle & Replace current play-queue") },
                                         onClick = {
                                             showPlaylistMenu = false
-                                            audioPlayer.playPlaylist(shuffledTracks, tagName)
+                                            audioPlayer.playPlaylist(tracks.shuffled(), tagName)
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Add Playlist to Queue") },
+                                        text = { Text("Replace current play-queue") },
                                         onClick = {
                                             showPlaylistMenu = false
-                                            audioPlayer.addToQueue(shuffledTracks)
+                                            audioPlayer.playPlaylist(tracks, tagName)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Shuffle & add to play-queue") },
+                                        onClick = {
+                                            showPlaylistMenu = false
+                                            audioPlayer.addToQueue(tracks.shuffled())
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("add to play-queue") },
+                                        onClick = {
+                                            showPlaylistMenu = false
+                                            audioPlayer.addToQueue(tracks)
                                         }
                                     )
                                 }
@@ -183,7 +200,7 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                             is UiState.Success -> {
                                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                                     itemsIndexed(
-                                        items = shuffledTracks,
+                                        items = tracks,
                                         key = { index, track -> "${track.trackId}_$index" }
                                     ) { index, track ->
                                         val isCurrent = track.trackId == playbackState.track?.trackId
@@ -210,9 +227,9 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     val isCached = track.files.any { it.fileName in cachedFileNames }
                                                     IconButton(
-                                                        enabled = !isLocalMode || isCached,
+                                                        enabled = !isLocalMode && !isCached,
                                                         onClick = {
-                                                            if (!isLocalMode) audioPlayer.cacheTrack(track)
+                                                            if (!isLocalMode && !isCached) audioPlayer.cacheTrack(track)
                                                         }
                                                     ) {
                                                         Icon(
@@ -237,10 +254,17 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                                             onDismissRequest = { showTrackMenu = false }
                                                         ) {
                                                             DropdownMenuItem(
-                                                                text = { Text("Play Now") },
+                                                                text = { Text("Play now") },
                                                                 onClick = {
                                                                     showTrackMenu = false
-                                                                    audioPlayer.playTrack(track)
+                                                                    audioPlayer.playNow(track)
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text("Play now & clear queue") },
+                                                                onClick = {
+                                                                    showTrackMenu = false
+                                                                    audioPlayer.playTrackClearQueue(track)
                                                                 }
                                                             )
                                                             DropdownMenuItem(
@@ -259,10 +283,10 @@ data class TrackListScreen(val tagId: Long, val tagName: String) : Screen {
                                                             )
                                                             DropdownMenuItem(
                                                                 text = { Text("Cache Track") },
-                                                                enabled = !isLocalMode || isCached,
+                                                                enabled = !isLocalMode && !isCached,
                                                                 onClick = {
                                                                     showTrackMenu = false
-                                                                    if (!isLocalMode) audioPlayer.cacheTrack(track)
+                                                                    if (!isLocalMode && !isCached) audioPlayer.cacheTrack(track)
                                                                 }
                                                             )
                                                         }
