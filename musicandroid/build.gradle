@@ -9,7 +9,7 @@ plugins {
 
 sqldelight {
     databases {
-        create("MusicDatabase") {
+        register("MusicDatabase") {
             packageName.set("org.richinet.musicandroid.db")
         }
     }
@@ -53,7 +53,7 @@ kotlin {
         androidMain {
             dependencies {
                 implementation libs.androidx.activity.compose
-                implementation "com.google.android.material:material:1.12.0"
+                implementation libs.google.material
                 implementation libs.koin.android
                 implementation libs.ktor.client.okhttp
                 implementation libs.androidx.work.runtime.ktx
