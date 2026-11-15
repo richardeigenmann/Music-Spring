@@ -12,13 +12,16 @@ data class DownloadTask(
     val artist: String = ""
 )
 
-class DownloadQueueManager {
+class DownloadQueueManager : DownloadQueueStatus {
     private val queue = ConcurrentLinkedQueue<DownloadTask>()
     private val _enqueuedIds = MutableStateFlow<Set<Long>>(emptySet())
     val enqueuedIds = _enqueuedIds.asStateFlow()
 
     private val _activeCount = MutableStateFlow(0)
-    val activeCount = _activeCount.asStateFlow()
+    override val activeCount = _activeCount.asStateFlow()
+
+    private val _totalCount = MutableStateFlow(0)
+    override val totalCount = _totalCount.asStateFlow()
 
     private val activeTasksMap = java.util.concurrent.ConcurrentHashMap<Long, DownloadTask>()
     private val _activeTasks = MutableStateFlow<Map<Long, DownloadTask>>(emptyMap())
@@ -61,6 +64,7 @@ class DownloadQueueManager {
             activeTasksMap.remove(task.trackId)
         }
         _activeTasks.value = activeTasksMap.toMap()
+        _totalCount.value = _activeCount.value + queue.size
     }
 
     fun clearAll() {
@@ -72,6 +76,7 @@ class DownloadQueueManager {
         val list = queue.toList()
         _queuedTasks.value = list
         _enqueuedIds.value = list.map { it.trackId }.toSet()
+        _totalCount.value = _activeCount.value + list.size
     }
 
     fun isEmpty() = queue.isEmpty()

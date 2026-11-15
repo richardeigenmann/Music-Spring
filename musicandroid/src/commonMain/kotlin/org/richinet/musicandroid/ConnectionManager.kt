@@ -23,6 +23,11 @@ class ConnectionManager(
     private val _connectionState = MutableStateFlow(ConnectionState.CONNECTING)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
 
+    private val _remainingCountdownSeconds = MutableStateFlow<Int?>(null)
+    val remainingCountdownSeconds: StateFlow<Int?> = _remainingCountdownSeconds.asStateFlow()
+
+    private var countdownJob: Job? = null
+
     val isConnected: Boolean get() = _connectionState.value == ConnectionState.CONNECTED
     val isLocalMode: Boolean get() = _connectionState.value == ConnectionState.LOCAL_MODE
 
@@ -58,25 +63,44 @@ class ConnectionManager(
     suspend fun verifyReachability(): Boolean {
         val manualOffline = settingsRepository.isManualLocalMode.first()
         if (manualOffline) {
+            countdownJob?.cancel()
+            countdownJob = null
+            _remainingCountdownSeconds.value = null
             _connectionState.value = ConnectionState.LOCAL_MODE
             return false
         }
 
         _connectionState.value = ConnectionState.CONNECTING
-        val isReachable = withTimeoutOrNull(45000) {
-            try {
-                val versionInfo = apiService.getVersion()
-                println("ConnectionManager: successfully reached backend version: ${versionInfo.version}")
-                true
-            } catch (e: Exception) {
-                println("ConnectionManager: verifyReachability failed: ${e::class.simpleName} - ${e.message}")
-                e.printStackTrace()
-                false
+        _remainingCountdownSeconds.value = 45
+        countdownJob?.cancel()
+        countdownJob = scope.launch {
+            for (sec in 45 downTo 1) {
+                _remainingCountdownSeconds.value = sec
+                delay(1000)
             }
-        } ?: false
+            _remainingCountdownSeconds.value = 0
+        }
 
-        _connectionState.value = if (isReachable) ConnectionState.CONNECTED else ConnectionState.LOCAL_MODE
-        return isReachable
+        try {
+            val isReachable = withTimeoutOrNull(45000) {
+                try {
+                    val versionInfo = apiService.getVersion()
+                    println("ConnectionManager: successfully reached backend version: ${versionInfo.version}")
+                    true
+                } catch (e: Exception) {
+                    println("ConnectionManager: verifyReachability failed: ${e::class.simpleName} - ${e.message}")
+                    e.printStackTrace()
+                    false
+                }
+            } ?: false
+
+            _connectionState.value = if (isReachable) ConnectionState.CONNECTED else ConnectionState.LOCAL_MODE
+            return isReachable
+        } finally {
+            countdownJob?.cancel()
+            countdownJob = null
+            _remainingCountdownSeconds.value = null
+        }
     }
 
     suspend fun connectNow(): Boolean {
@@ -85,6 +109,9 @@ class ConnectionManager(
     }
 
     suspend fun disconnectNow() {
+        countdownJob?.cancel()
+        countdownJob = null
+        _remainingCountdownSeconds.value = null
         settingsRepository.setManualLocalMode(true)
         _connectionState.value = ConnectionState.LOCAL_MODE
     }

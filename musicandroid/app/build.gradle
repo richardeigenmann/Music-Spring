@@ -8,6 +8,12 @@ android {
     namespace = "org.richinet.musicandroid"
     compileSdk = libs.versions.android.compileSdk.get().toInteger()
 
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
     defaultConfig {
         applicationId = "org.richinet.musicandroid"
         minSdk = libs.versions.android.minSdk.get().toInteger()
@@ -28,6 +34,12 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().all()) { variant ->
+        variant.enableUnitTest = true
     }
 }
 

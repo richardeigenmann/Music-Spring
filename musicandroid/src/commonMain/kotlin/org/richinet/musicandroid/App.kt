@@ -43,12 +43,22 @@ fun App() {
                     ModalDrawerSheet {
                         Spacer(Modifier.height(12.dp))
                         NavigationDrawerItem(
-                            label = { Text("Tags") },
+                            label = { Text("Home") },
                             selected = false,
                             onClick = {
                                 navigator.popUntilRoot()
                                 scope.launch { drawerState.close() }
-                            }
+                            },
+                            icon = { Icon(Icons.Default.Home, null) }
+                        )
+                        NavigationDrawerItem(
+                            label = { Text("Playlists & Tags") },
+                            selected = false,
+                            onClick = {
+                                navigator.push(TagsScreen)
+                                scope.launch { drawerState.close() }
+                            },
+                            icon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, null) }
                         )
                         NavigationDrawerItem(
                             label = { Text("Search") },

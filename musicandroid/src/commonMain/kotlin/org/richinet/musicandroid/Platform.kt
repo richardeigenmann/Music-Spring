@@ -35,6 +35,11 @@ interface PictureChecker {
     ): List<String>
 }
 
+interface DownloadQueueStatus {
+    val totalCount: StateFlow<Int>
+    val activeCount: StateFlow<Int>
+}
+
 expect fun createDataStore(context: Any? = null): DataStore<Preferences>
 
 @Composable

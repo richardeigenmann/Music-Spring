@@ -114,6 +114,7 @@ fun createAndroidModule(context: Context) = module {
     single<NetworkObserver> { AndroidNetworkObserver(context) }
     single { LocalFileResolver(context) }
     single { DownloadQueueManager() }
+    single<DownloadQueueStatus> { get<DownloadQueueManager>() }
     single<SettingsRepository> { SettingsRepository(createDataStore(context)) }
     single<ApiService> { ApiService(get(), get()) }
     single { ConnectionManager(get(), get(), get()) }
