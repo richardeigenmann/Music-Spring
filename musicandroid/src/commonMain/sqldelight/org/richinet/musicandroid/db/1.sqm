@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS QueueItemEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    position INTEGER NOT NULL,
+    trackId INTEGER NOT NULL,
+    trackJson TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS QueueMetadataEntity (
+    id INTEGER NOT NULL PRIMARY KEY,
+    currentIndex INTEGER NOT NULL,
+    playlistName TEXT NOT NULL
+);

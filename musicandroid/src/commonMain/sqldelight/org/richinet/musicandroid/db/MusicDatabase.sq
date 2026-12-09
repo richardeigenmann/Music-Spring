@@ -82,3 +82,33 @@ DELETE FROM TrackTagEntity WHERE tagId = ?;
 
 deleteTrackFilesByTrackId:
 DELETE FROM TrackFileEntity WHERE trackId = ?;
+
+CREATE TABLE QueueItemEntity (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    position INTEGER NOT NULL,
+    trackId INTEGER NOT NULL,
+    trackJson TEXT NOT NULL
+);
+
+CREATE TABLE QueueMetadataEntity (
+    id INTEGER NOT NULL PRIMARY KEY,
+    currentIndex INTEGER NOT NULL,
+    playlistName TEXT NOT NULL
+);
+
+selectAllQueueItems:
+SELECT * FROM QueueItemEntity ORDER BY position ASC;
+
+insertQueueItem:
+INSERT INTO QueueItemEntity(position, trackId, trackJson)
+VALUES (?, ?, ?);
+
+clearQueueItems:
+DELETE FROM QueueItemEntity;
+
+selectQueueMetadata:
+SELECT * FROM QueueMetadataEntity WHERE id = 1;
+
+upsertQueueMetadata:
+INSERT OR REPLACE INTO QueueMetadataEntity(id, currentIndex, playlistName)
+VALUES (1, ?, ?);

@@ -7,7 +7,7 @@ android-targetSdk = "37"
 # Plugins & Kotlin
 kotlin = "2.4.21"
 compose-plugin = "1.12.2"
-agp = "9.5.1"
+agp = "9.5.3"
 
 # Libraries
 androidx-activity-compose = "1.13.0"
