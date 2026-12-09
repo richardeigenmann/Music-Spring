@@ -24,7 +24,8 @@ class AndroidAudioPlayer(
     private val apiService: ApiService,
     private val localFileResolver: LocalFileResolver,
     private val networkObserver: NetworkObserver,
-    private val queueManager: DownloadQueueManager
+    private val queueManager: DownloadQueueManager,
+    private val queueRepository: QueueRepository
 ) : AudioPlayer, Player.Listener, KoinComponent {
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -42,8 +43,10 @@ class AndroidAudioPlayer(
     private var historyIndex = -1
     private var currentPlaylist = listOf<Track>()
     private var currentPlaylistName = ""
+    private var restoredIndex = 0
 
     private var cacheUpdateJob: Job? = null
+    private var persistJob: Job? = null
 
     init {
         val sessionToken = SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -53,6 +56,28 @@ class AndroidAudioPlayer(
             controller?.addListener(this)
             updateState()
         }, MoreExecutors.directExecutor())
+
+        // Restore persisted queue on startup without auto-playing
+        scope.launch(Dispatchers.IO) {
+            val restored = queueRepository.loadQueue()
+            if (restored != null) {
+                kotlinx.coroutines.withContext(Dispatchers.Main) {
+                    if (currentPlaylist.isEmpty()) {
+                        currentPlaylist = restored.tracks
+                        currentPlaylistName = restored.playlistName
+                        restoredIndex = restored.currentIndex
+                        _queue.value = currentPlaylist
+                        _playbackState.value = _playbackState.value.copy(
+                            track = currentPlaylist.getOrNull(restoredIndex),
+                            isPlaying = false,
+                            hasNext = restoredIndex < currentPlaylist.lastIndex,
+                            hasPrevious = restoredIndex > 0,
+                            playlistName = currentPlaylistName
+                        )
+                    }
+                }
+            }
+        }
 
         // Observe Network status
         scope.launch {
@@ -159,6 +184,19 @@ class AndroidAudioPlayer(
         cacheUpdateJob?.cancel()
         cacheUpdateJob = scope.launch(Dispatchers.IO) {
             updateCacheProgress()
+        }
+        persistQueueState()
+    }
+
+    private fun persistQueueState() {
+        val snapshot = currentPlaylist
+        val name = currentPlaylistName
+        val index = controller?.currentMediaItemIndex
+            ?.takeIf { it in snapshot.indices }
+            ?: restoredIndex.coerceIn(0, snapshot.lastIndex.coerceAtLeast(0))
+        persistJob?.cancel()
+        persistJob = scope.launch(Dispatchers.IO) {
+            queueRepository.saveQueue(snapshot, index, name)
         }
     }
 

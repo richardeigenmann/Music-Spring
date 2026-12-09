@@ -119,7 +119,8 @@ fun createAndroidModule(context: Context) = module {
     single<ApiService> { ApiService(get(), get()) }
     single { ConnectionManager(get(), get(), get()) }
     single<PlaylistSync> { AndroidPlaylistSync(get(), get(), get()) }
-    single<AudioPlayer> { AndroidAudioPlayer(get(), get(), get(), get(), get()) }
+    single { QueueRepository(get()) }
+    single<AudioPlayer> { AndroidAudioPlayer(get(), get(), get(), get(), get(), get()) }
     single<ImageResolver> { AndroidImageResolver(get(), get(), get()) }
     single<PictureChecker> { AndroidPictureChecker(get(), get()) }
     single<PlatformActions> { AndroidPlatformActions(context) }
