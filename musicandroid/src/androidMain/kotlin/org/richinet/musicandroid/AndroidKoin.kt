@@ -24,7 +24,7 @@ import java.net.InetAddress
  *   since Android's Java DNS stack does not apply DHCP-provided search domains.
  * - Prefers IPv4 results to avoid Happy Eyeballs timeouts when the backend only binds IPv4.
  */
-private class NetworkBoundDns(
+internal class NetworkBoundDns(
     private val context: Context,
     private val searchDomains: List<String> = listOf("fritz.box", "local"),
     private val preferIPv4: Boolean = true

@@ -48,7 +48,8 @@ class ApiService(
         }
     }
 
-    suspend fun getVersion(): BackendVersionInfo = client.get("${baseUrl}/api/version").body()
+    suspend fun getVersion(baseUrlOverride: String? = null): BackendVersionInfo =
+        client.get("${baseUrlOverride ?: baseUrl}/api/version").body()
 
     suspend fun getTags(): List<Tag> = client.get("${baseUrl}/api/tags").body()
 
